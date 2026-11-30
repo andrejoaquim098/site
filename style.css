@@ -266,6 +266,14 @@ body {
   margin-bottom: 1rem;
 }
 
+
+.final h3{
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: clamp(2rem, 9vw, 3.5rem);
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
 .final p {
   font-size: 0.85rem;
   color: rgba(255, 255, 255, 0.5);
