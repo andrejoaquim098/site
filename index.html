@@ -56,6 +56,199 @@
     </div>
   </section>
 
+  <div id="birthday-game-wrapper" style="max-width: 480px; margin: 32px auto; font-family: system-ui, -apple-system, sans-serif; text-align: center; background: #faf8f5; border: 2px solid #e6dfd5; border-radius: 16px; padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.06);">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 700; color: #3d352e;">
+    <span>🎂 Pontos: <span id="bg-score">0</span></span>
+    <span>❤️ Vidas: <span id="bg-lives">3</span></span>
+    <span>🏆 Recorde: <span id="bg-best">0</span></span>
+  </div>
+
+  <div style="position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, #fffdf9 0%, #f3ece1 100%); border: 1px solid #dfd6c7;">
+    <canvas id="bg-canvas" width="440" height="360" style="display: block; width: 100%; height: auto; touch-action: none; cursor: pointer;"></canvas>
+    
+    <div id="bg-overlay" style="position: absolute; inset: 0; background: rgba(250, 248, 245, 0.88); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px;">
+      <h3 id="bg-title" style="margin: 0 0 8px; color: #2f2822; font-size: 1.4rem;">🎉 Apanha os Presentes!</h3>
+      <p id="bg-desc" style="margin: 0 0 16px; color: #63584e; font-size: 0.95rem; line-height: 1.4;">
+        Move o cesto com o rato, setas ou dedo.<br>
+        Apanha 🎁🎈 (+10 pts) e evita 💣 (-1 vida)!
+      </p>
+      <button id="bg-start-btn" style="background: #d96b43; color: #fff; border: none; padding: 10px 24px; font-size: 1rem; font-weight: 600; border-radius: 999px; cursor: pointer; box-shadow: 0 4px 12px rgba(217,107,67,0.3);">
+        Jogar
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('bg-overlay');
+  const startBtn = document.getElementById('bg-start-btn');
+  const scoreEl = document.getElementById('bg-score');
+  const livesEl = document.getElementById('bg-lives');
+  const bestEl = document.getElementById('bg-best');
+  const titleEl = document.getElementById('bg-title');
+  const descEl = document.getElementById('bg-desc');
+
+  let best = Number(localStorage.getItem('bg_best_score') || 0);
+  bestEl.textContent = best;
+
+  let score = 0;
+  let lives = 3;
+  let running = false;
+  let items = [];
+  let spawnTimer = 0;
+  let lastTime = 0;
+
+  const player = {
+    w: 76,
+    h: 22,
+    x: canvas.width / 2 - 38,
+    y: canvas.height - 34,
+    speed: 360
+  };
+
+  const keys = { left: false, right: false };
+
+  function resetGame() {
+    score = 0;
+    lives = 3;
+    items = [];
+    spawnTimer = 0;
+    player.x = canvas.width / 2 - player.w / 2;
+    scoreEl.textContent = score;
+    livesEl.textContent = lives;
+    overlay.style.display = 'none';
+    running = true;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function endGame() {
+    running = false;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('bg_best_score', best);
+      bestEl.textContent = best;
+    }
+    titleEl.textContent = 'Fim de Jogo! 🎂';
+    descEl.innerHTML = `Conseguiste <strong>${score} pontos</strong>!`;
+    startBtn.textContent = 'Jogar outra vez';
+    overlay.style.display = 'flex';
+  }
+
+  function spawnItem() {
+    const isBomb = Math.random() < Math.min(0.18 + score * 0.0005, 0.42);
+    const goodies = ['🎁', '🎈', '🍰', '✨'];
+    items.push({
+      x: 24 + Math.random() * (canvas.width - 48),
+      y: -24,
+      r: 18,
+      speed: 150 + Math.random() * 110 + Math.min(score * 0.4, 180),
+      type: isBomb ? 'bomb' : 'good',
+      emoji: isBomb ? '💣' : goodies[Math.floor(Math.random() * goodies.length)]
+    });
+  }
+
+  function update(dt) {
+    if (keys.left) player.x -= player.speed * dt;
+    if (keys.right) player.x += player.speed * dt;
+    player.x = Math.max(8, Math.min(canvas.width - player.w - 8, player.x));
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnItem();
+      spawnTimer = Math.max(0.32, 0.85 - score * 0.0012);
+    }
+
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.speed * dt;
+
+      const hitX = it.x + it.r > player.x && it.x - it.r < player.x + player.w;
+      const hitY = it.y + it.r > player.y && it.y - it.r < player.y + player.h;
+
+      if (hitX && hitY) {
+        if (it.type === 'bomb') {
+          lives--;
+          livesEl.textContent = lives;
+          if (lives <= 0) return endGame();
+        } else {
+          score += 10;
+          scoreEl.textContent = score;
+        }
+        items.splice(i, 1);
+        continue;
+      }
+
+      if (it.y - it.r > canvas.height) {
+        items.splice(i, 1);
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Base do cesto/bandeja
+    ctx.fillStyle = '#d96b43';
+    ctx.beginPath();
+    ctx.roundRect(player.x, player.y, player.w, player.h, 10);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('CESTO', player.x + player.w / 2, player.y + 15);
+
+    // Objetos a cair
+    ctx.font = '26px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    for (const it of items) {
+      ctx.fillText(it.emoji, it.x, it.y);
+    }
+  }
+
+  function loop(now) {
+    if (!running) return;
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    update(dt);
+    if (running) {
+      draw();
+      requestAnimationFrame(loop);
+    }
+  }
+
+  function setPointerX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const pos = (clientX - rect.left) * scaleX;
+    player.x = Math.max(8, Math.min(canvas.width - player.w - 8, pos - player.w / 2));
+  }
+
+  canvas.addEventListener('mousemove', e => { if (running) setPointerX(e.clientX); });
+  canvas.addEventListener('touchmove', e => {
+    if (running && e.touches[0]) {
+      e.preventDefault();
+      setPointerX(e.touches[0].clientX);
+    }
+  }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+  });
+
+  startBtn.addEventListener('click', resetGame);
+})();
+</script>
+
   <iframe data-testid="embed-iframe" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/6Jzag0nBagCqpV0oMY4ynS?utm_source=generator&si=d0c3c6d83cf043c6" width="80%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
   <!-- ===== CARTA ===== -->
   <section class="letter-section">
