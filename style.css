@@ -287,6 +287,18 @@ body {
   animation: pulse 1.5s ease-in-out infinite;
 }
 
+
+.grid-item {
+  display: flex;
+  justify-content: center; /* Centra na horizontal */
+  align-items: center;     /* Centra na vertical */
+}
+
+.grid-item img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
 @keyframes pulse {
   0%, 100% { transform: scale(1); }
   50%       { transform: scale(1.15); }
